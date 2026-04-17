@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MediFlow</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, sans-serif; background: #f5f5f3; color: #1a1a18; min-height: 100vh; padding: 2rem 1rem; }
+    .container { max-width: 720px; margin: 0 auto; }
+    h1 { font-size: 22px; font-weight: 500; margin-bottom: 4px; }
+    .subtitle { font-size: 14px; color: #5f5e5a; margin-bottom: 2rem; }
+    .card { background: #fff; border: 0.5px solid rgba(0,0,0,0.12); border-radius: 12px; padding: 1.25rem; margin-bottom: 1.25rem; }
+    label { font-size: 13px; color: #5f5e5a; display: block; margin-bottom: 6px; }
+    input, textarea { width: 100%; padding: 8px 12px; font-size: 14px; border: 0.5px solid rgba(0,0,0,0.2); border-radius: 8px; background: #fff; color: #1a1a18; outline: none; font-family: inherit; }
+    input:focus, textarea:focus { border-color: rgba(0,0,0,0.35); }
+    textarea { resize: vertical; min-height: 72px; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+    .field { margin-bottom: 12px; }
+    button { padding: 9px 20px; font-size: 14px; font-weight: 500; border: 0.5px solid rgba(0,0,0,0.2); border-radius: 8px; background: transparent; color: #1a1a18; cursor: pointer; font-family: inherit; transition: background 0.15s; }
+    button:hover { background: #f1efe8; }
+    button:active { transform: scale(0.98); }
+    button.primary { background: #1a1a18; color: #fff; border-color: transparent; }
+    button.primary:hover { opacity: 0.88; }
+    .btn-row { display: flex; gap: 10px; align-items: center; }
+    .status { font-size: 13px; color: #5f5e5a; }
+    .status.ok { color: #3b6d11; }
+    .status.err { color: #a32d2d; }
+    .section-title { font-size: 13px; font-weight: 500; color: #5f5e5a; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 12px; }
+    .badge { display: inline-block; font-size: 12px; padding: 3px 10px; border-radius: 6px; font-weight: 500; }
+    .badge.alert { background: #fcebeb; color: #a32d2d; }
+    .badge.ok { background: #eaf3de; color: #3b6d11; }
+    .badge.warn { background: #faeeda; color: #854f0b; }
+    .badge.info { background: #e6f1fb; color: #185fa5; }
+    .result-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+    .metric { background: #f1efe8; border-radius: 8px; padding: 12px; }
+    .metric-label { font-size: 12px; color: #5f5e5a; margin-bottom: 4px; }
+    .metric-value { font-size: 15px; font-weight: 500; }
+    .interaction-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 0.5px solid rgba(0,0,0,0.08); font-size: 14px; }
+    .interaction-row:last-child { border-bottom: none; }
+    .empty { font-size: 13px; color: #888; padding: 8px 0; }
+    #results-section { display: none; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>MediFlow</h1>
+  <p class="subtitle">Patient admit alert system — AI agent pipeline</p>
+
+  <div class="card">
+    <p class="section-title">Admit patient</p>
+    <div class="row">
+      <div class="field">
+        <label>Patient ID</label>
+        <input id="pid" type="text" placeholder="e.g. P004" value="P004">
+      </div>
+      <div class="field">
+        <label>Medications (comma separated)</label>
+        <input id="meds" type="text" placeholder="e.g. Warfarin, Aspirin" value="Warfarin, Aspirin">
+      </div>
+    </div>
+    <div class="field">
+      <label>Symptoms</label>
+      <textarea id="symptoms" placeholder="Describe the patient's symptoms...">chest pain and shortness of breath</textarea>
+    </div>
+    <div class="btn-row">
+      <button class="primary" onclick="admitPatient()">Admit patient</button>
+      <span class="status" id="admit-status"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <p class="section-title">Fetch results</p>
+    <div class="field" style="margin-bottom:12px">
+      <label>Patient ID</label>
+      <input id="fetch-pid" type="text" placeholder="e.g. P004" value="P004">
+    </div>
+    <div class="btn-row">
+      <button onclick="fetchResults()">Get results</button>
+      <button onclick="fetchAll()" style="margin-left:4px">Get all</button>
+      <span class="status" id="fetch-status"></span>
+    </div>
+  </div>
+
+  <div id="results-section">
+    <div class="card">
+      <p class="section-title">Patient</p>
+      <div class="result-grid">
+        <div class="metric"><div class="metric-label">Patient ID</div><div class="metric-value" id="r-pid">—</div></div>
+        <div class="metric"><div class="metric-label">Medications</div><div class="metric-value" id="r-meds">—</div></div>
+        <div class="metric"><div class="metric-label">Symptoms</div><div class="metric-value" id="r-symptoms" style="font-size:13px">—</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <p class="section-title">Triage — ICD coding</p>
+      <div class="result-grid" style="margin-bottom:12px">
+        <div class="metric"><div class="metric-label">ICD code</div><div class="metric-value" id="r-icd">—</div></div>
+        <div class="metric"><div class="metric-label">Confidence</div><div class="metric-value" id="r-conf">—</div></div>
+        <div class="metric"><div class="metric-label">Review flag</div><div class="metric-value" id="r-review">—</div></div>
+      </div>
+      <div class="metric-label">Diagnosis</div>
+      <div style="font-size:14px; padding: 4px 0" id="r-desc">—</div>
+    </div>
+
+    <div class="card">
+      <p class="section-title">Drug interactions (DDI)</p>
+      <div id="r-ddi-list"><p class="empty">No data yet.</p></div>
+    </div>
+
+    <div class="card">
+      <p class="section-title">Allergy check</p>
+      <div id="r-allergy">—</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = 'http://localhost:8000';
+
+async function admitPatient() {
+  const pid = document.getElementById('pid').value.trim();
+  const symptoms = document.getElementById('symptoms').value.trim();
+  const meds = document.getElementById('meds').value.split(',').map(m => m.trim()).filter(Boolean);
+  const status = document.getElementById('admit-status');
+  if (!pid || !symptoms || !meds.length) { status.textContent = 'Fill in all fields.'; status.className = 'status err'; return; }
+  status.textContent = 'Admitting...'; status.className = 'status';
+  try {
+    const res = await fetch(`${API}/admit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ patient_id: pid, symptoms, medications: meds })
+    });
+    const data = await res.json();
+    status.textContent = 'Admitted. Agents processing — fetch results in ~10s.';
+    status.className = 'status ok';
+    document.getElementById('fetch-pid').value = pid;
+  } catch(e) {
+    status.textContent = 'Error: is the API running on port 8000?';
+    status.className = 'status err';
+  }
+}
+
+async function fetchResults() {
+  const pid = document.getElementById('fetch-pid').value.trim();
+  const status = document.getElementById('fetch-status');
+  if (!pid) { status.textContent = 'Enter a patient ID.'; status.className = 'status err'; return; }
+  status.textContent = 'Fetching...'; status.className = 'status';
+  try {
+    const res = await fetch(`${API}/results/${pid}`);
+    if (res.status === 404) { status.textContent = 'Not found — agents may still be processing.'; status.className = 'status err'; return; }
+    const data = await res.json();
+    renderResults(data);
+    status.textContent = 'Results loaded.'; status.className = 'status ok';
+  } catch(e) {
+    status.textContent = 'Error connecting to API.'; status.className = 'status err';
+  }
+}
+
+async function fetchAll() {
+  const status = document.getElementById('fetch-status');
+  status.textContent = 'Fetching all...'; status.className = 'status';
+  try {
+    const res = await fetch(`${API}/results`);
+    const data = await res.json();
+    if (!data.results || Object.keys(data.results).length === 0) {
+      status.textContent = 'No results yet.'; status.className = 'status err'; return;
+    }
+    const first = Object.values(data.results)[0];
+    renderResults(first);
+    status.textContent = `Showing 1 of ${data.count} patient(s).`; status.className = 'status ok';
+  } catch(e) {
+    status.textContent = 'Error connecting to API.'; status.className = 'status err';
+  }
+}
+
+function renderResults(d) {
+  document.getElementById('results-section').style.display = 'block';
+  document.getElementById('r-pid').textContent = d.patient_id;
+  document.getElementById('r-meds').textContent = d.medications.join(', ');
+  document.getElementById('r-symptoms').textContent = d.symptoms;
+  const t = d.triage;
+  document.getElementById('r-icd').textContent = t.icd_code;
+  document.getElementById('r-conf').innerHTML = `<span class="badge info">${(t.confidence * 100).toFixed(0)}%</span>`;
+  document.getElementById('r-review').innerHTML = t.requires_review
+    ? `<span class="badge alert">Needs review</span>`
+    : `<span class="badge ok">Cleared</span>`;
+  document.getElementById('r-desc').textContent = t.description;
+  const ddiList = document.getElementById('r-ddi-list');
+  if (!d.medication.ddi.interactions_found) {
+    ddiList.innerHTML = `<p class="empty">No interactions found.</p>`;
+  } else {
+    ddiList.innerHTML = d.medication.ddi.interactions.map(i => `
+      <div class="interaction-row">
+        <span>${i.drug1} + ${i.drug2}</span>
+        <span class="badge ${i.severity === 'HIGH' ? 'alert' : 'warn'}">${i.severity}</span>
+      </div>`).join('');
+  }
+  const allergyDiv = document.getElementById('r-allergy');
+  if (!d.medication.allergy.allergy_alert) {
+    allergyDiv.innerHTML = `<span class="badge ok">No allergy flags</span>`;
+  } else {
+    allergyDiv.innerHTML = `<span class="badge alert">Alert: ${d.medication.allergy.allergy_flags.join(', ')}</span>`;
+  }
+}
+</script>
+</body>
+</html>
